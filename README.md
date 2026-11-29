@@ -38,6 +38,7 @@
 - [x] **加载器自动安装**：Fabric（Meta API）、Quilt、Forge（官方 installer）一键安装，缺原版时自动先下载
 - [x] **模组管理**：扫描 mods 目录、解析 `fabric.mod.json` / `mods.toml` / `mcmod.info`、启用/禁用（重命名）、删除
 - [x] **微软正版登录（协议层）**：设备码 OAuth → Xbox Live → XSTS → Minecraft 全链路已实现，UI 已就绪
+- [x] **皮肤站外置登录**：支持 LittleSkin、红石皮肤站等 Yggdrasil 皮肤站，内置 authlib-injector，登录后启动游戏自动使用皮肤站角色和皮肤
 
 **未完成**
 

@@ -292,6 +292,75 @@ fn list_mods(game_dir: String) -> Vec<bigfish::mods::ModInfo> {
     bigfish::mods::list_mods(&game_dir)
 }
 
+// ---------- 皮肤站（Yggdrasil 外置登录） ----------
+
+#[tauri::command]
+fn yggdrasil_resolve(input: String) -> Result<String, String> {
+    bigfish::yggdrasil::resolve_api_root(&input)
+}
+
+#[tauri::command]
+fn yggdrasil_login(
+    api_input: String,
+    username: String,
+    password: String,
+) -> Result<serde_json::Value, String> {
+    // 用户可能只填域名，这里先按 ALI 规范解析出真正的 API 根地址
+    let api_root = bigfish::yggdrasil::resolve_api_root(&api_input)?;
+    let acc = bigfish::yggdrasil::authenticate(&api_root, &username, &password)?;
+    bigfish::yggdrasil::save_account(&acc)?;
+    let mut cfg = bigfish::load_config();
+    cfg.yggdrasil_api_root = api_root.clone();
+    let _ = bigfish::save_config(&cfg);
+    Ok(serde_json::json!({
+        "name": acc.name,
+        "uuid": acc.uuid,
+        "api_root": acc.api_root,
+    }))
+}
+
+#[tauri::command]
+fn yggdrasil_state() -> serde_json::Value {
+    let cfg = bigfish::load_config();
+    match bigfish::yggdrasil::load_account() {
+        Some(acc) => serde_json::json!({
+            "logged_in": true,
+            "name": acc.name,
+            "uuid": acc.uuid,
+            "api_root": acc.api_root,
+            "last_api_input": cfg.yggdrasil_api_root,
+        }),
+        None => serde_json::json!({
+            "logged_in": false,
+            "last_api_input": cfg.yggdrasil_api_root,
+        }),
+    }
+}
+
+#[tauri::command]
+fn yggdrasil_logout() -> Result<(), String> {
+    bigfish::yggdrasil::clear_account()
+}
+
+#[tauri::command]
+fn launch_game_yggdrasil(version_id: String, game_dir: String) -> Result<String, String> {
+    let acc = bigfish::yggdrasil::load_account()
+        .ok_or_else(|| "还没有登录皮肤站账号".to_string())?;
+    let auth = bigfish::LaunchAuth::yggdrasil(
+        &acc.name,
+        &acc.uuid,
+        &acc.access_token,
+        &acc.api_root,
+    );
+    match bigfish::launch_version_with_auth(&version_id, &game_dir, &auth) {
+        Ok(pid) => Ok(format!(
+            "游戏已启动（皮肤站账号 {}，pid {pid}）",
+            acc.name
+        )),
+        Err(e) => Err(e),
+    }
+}
+
 #[tauri::command]
 fn toggle_mod(game_dir: String, file_name: String, enabled: bool) -> Result<String, String> {
     bigfish::mods::set_mod_enabled(&game_dir, &file_name, enabled)
@@ -351,6 +420,11 @@ fn main() {
             poll_ms_login,
             logout_ms,
             launch_game_ms,
+            yggdrasil_resolve,
+            yggdrasil_login,
+            yggdrasil_state,
+            yggdrasil_logout,
+            launch_game_yggdrasil,
             list_mods,
             toggle_mod,
             delete_mods,

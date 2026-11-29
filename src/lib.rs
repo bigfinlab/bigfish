@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 pub mod auth;
 pub mod loader;
 pub mod mods;
+pub mod yggdrasil;
 
 /// Mojang 官方版本清单
 pub const MOJANG_MANIFEST: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
@@ -462,7 +463,7 @@ pub fn install_java(major: u8, on_progress: Progress) -> Result<JavaInfo, String
     Err("解压后没找到 java 可执行文件".to_string())
 }
 
-/// 启动身份：离线账号用 offline 构造，正版用 msa 构造
+/// 启动身份：离线账号用 offline 构造，正版用 microsoft 构造，皮肤站用 yggdrasil 构造
 #[derive(Debug, Clone)]
 pub struct LaunchAuth {
     /// 玩家名（离线=自定义名，正版=档案名）
@@ -473,6 +474,9 @@ pub struct LaunchAuth {
     pub access_token: String,
     /// "legacy"（离线）或 "msa"（正版）
     pub user_type: String,
+    /// 外置登录（皮肤站）的 Yggdrasil API 根地址；
+    /// Some 时启动游戏会注入 authlib-injector，让游戏走皮肤站验证
+    pub api_root: Option<String>,
 }
 
 impl LaunchAuth {
@@ -484,6 +488,7 @@ impl LaunchAuth {
             uuid,
             access_token: "0".to_string(),
             user_type: "legacy".to_string(),
+            api_root: None,
         }
     }
 
@@ -494,6 +499,19 @@ impl LaunchAuth {
             uuid: uuid_no_dash.to_string(),
             access_token: mc_access_token.to_string(),
             user_type: "msa".to_string(),
+            api_root: None,
+        }
+    }
+
+    /// 皮肤站（Yggdrasil 外置登录）模式。
+    /// user_type 必须用 "mojang"，游戏会用 authlib-injector 提供的令牌验证。
+    pub fn yggdrasil(username: &str, uuid_no_dash: &str, access_token: &str, api_root: &str) -> Self {
+        Self {
+            username: username.to_string(),
+            uuid: uuid_no_dash.to_string(),
+            access_token: access_token.to_string(),
+            user_type: "mojang".to_string(),
+            api_root: Some(api_root.trim_end_matches('/').to_string()),
         }
     }
 }
@@ -1075,6 +1093,11 @@ pub fn launch_version_with_auth(
         let jar_id = v["jar"].as_str().unwrap_or(version_id);
         cmd.arg(format!("-Djava.library.path={}", find_natives_dir(&root, jar_id).display()));
     }
+    // 外置登录：注入 authlib-injector，把游戏内的 Yggdrasil 验证指向皮肤站
+    if let Some(api_root) = &auth.api_root {
+        let jar = yggdrasil::ensure_jar()?;
+        cmd.arg(format!("-javaagent:{}={}", jar.display(), api_root));
+    }
     cmd.arg(main_class);
     for a in &game_args {
         cmd.arg(a);
@@ -1380,6 +1403,9 @@ pub struct LauncherConfig {
     /// 上次正版登录的玩家名（仅用于界面显示）
     #[serde(default)]
     pub auth_username: String,
+    /// 上次填写的皮肤站认证服务器地址（仅用于界面回填，如 littleskin.cn）
+    #[serde(default)]
+    pub yggdrasil_api_root: String,
 }
 
 fn default_max_mem() -> u64 { 3072 }
@@ -1396,6 +1422,7 @@ impl Default for LauncherConfig {
             min_memory_mb: default_min_mem(),
             auth_client_id: String::new(),
             auth_username: String::new(),
+            yggdrasil_api_root: String::new(),
         }
     }
 }

@@ -1,3 +1,20 @@
+## 0.2.3 — 2026-11-29
+
+- **皮肤站外置登录（Yggdrasil）**：支持 LittleSkin、红石皮肤站等基于 authlib-injector 的皮肤站
+  - 只填域名即可自动识别 API 地址（读取 ALI 响应头，如 `littleskin.cn` → `https://littleskin.cn/api/yggdrasil`）
+  - 内置 authlib-injector v1.2.8（341KB），启动游戏时自动释放并注入 `-javaagent`，无需另装
+  - 登录后启动游戏自动使用皮肤站角色和皮肤；未登录时按原方式（微软 / 离线）启动
+  - 启动优先级：皮肤站 > 微软正版 > 离线
+- 设置页新增「🌐 皮肤站登录（外置登录）」卡片：服务器地址 / 邮箱 / 密码，登录状态与退出按钮
+- 新增后端命令：`yggdrasil_resolve` / `yggdrasil_login` / `yggdrasil_state` / `yggdrasil_logout` / `launch_game_yggdrasil`
+
+### 构建
+
+- 新增 `src/yggdrasil.rs`（ALI 解析、Yggdrasil 登录/刷新、账号持久化到 `~/.bigfish/yggdrasil.json`、authlib-injector 释放）
+- 新增 `assets/authlib-injector.jar`（v1.2.8，Apache-2.0 / GPL-3.0 双许可）
+- `LaunchAuth` 增加 `api_root` 字段与 `LaunchAuth::yggdrasil()` 构造（user_type=`mojang`）
+- `launch_version_with_auth` 在 main_class 前注入 `-javaagent:<jar>=<API地址>`
+
 ## Android v0.2.3 — 2026-11-27
 
 - **模组管理界面**：列出当前版本 `mods` 文件夹里的全部模组（`.jar` / `.jar.disabled`），点击可停用/启用（重命名）、删除、打开文件夹
