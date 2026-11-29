@@ -100,14 +100,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
-      - name: 下载所有平台产物
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-
-      - name: 检查产物清单
-        run: find artifacts -type f | head -60
-
+      # 先 checkout 再下载产物：actions/checkout 默认会清理 workspace，
+      # 放在 download-artifact 之后会把已下载的安装包删掉（v0.2.3 踩过的坑）
       - name: Checkout BigFish（读取 CHANGELOG）
         uses: actions/checkout@v4
         with:
@@ -126,6 +120,14 @@ jobs:
           open('release-body.md', 'w', encoding='utf-8').write(body)
           print(body[:400])
           PYEOF2
+
+      - name: 下载所有平台产物
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: 检查产物清单
+        run: find artifacts -type f | head -60
 
       - name: 创建 Release
         uses: softprops/action-gh-release@v2
