@@ -90,6 +90,7 @@ jobs:
             src-tauri/target/**/release/bundle/**/*.app/**
             src-tauri/target/**/release/bundle/**/*.deb
             src-tauri/target/**/release/bundle/**/*.AppImage
+            !src-tauri/target/**/release/bundle/**/linuxdeploy*
             src-tauri/target/**/release/bundle/**/*.msi
             src-tauri/target/**/release/bundle/**/*.exe
 
@@ -137,7 +138,7 @@ jobs:
           generate_release_notes: false
           # 目录形式的 .app 不上传，发给用户的是 dmg / msi / deb / AppImage
           files: |
-            artifacts/**/*.dmg
-            artifacts/**/*.msi
-            artifacts/**/*.deb
-            artifacts/**/*.AppImage
+            artifacts/**/BigFish*.dmg
+            artifacts/**/BigFish*.msi
+            artifacts/**/BigFish*.deb
+            artifacts/**/BigFish*.AppImage
