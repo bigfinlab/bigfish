@@ -1,0 +1,28 @@
+name: Cleanup release assets
+
+# 一次性清理：删除 v0.2.3 Release 里误传的 Tauri linuxdeploy 构建工具
+on:
+  push:
+    paths:
+      - '.github/workflows/cleanup-release.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 删除 Release 里的 linuxdeploy 文件
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          assets=$(gh release view v0.2.3 --repo "${{ github.repository }}" --json assets -q '.assets[].name' | grep -i linuxdeploy || true)
+          echo "to delete: $assets"
+          for name in $assets; do
+            echo "deleting: $name"
+            gh release delete-asset v0.2.3 "$name" --repo "${{ github.repository }}" --yes
+          done
+          echo "remaining:"
+          gh release view v0.2.3 --repo "${{ github.repository }}" --json assets -q '.assets[].name'
