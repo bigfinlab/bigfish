@@ -149,6 +149,36 @@ pub fn install_fabric(
 // Quilt（与 Fabric 类似，走 Quilt Meta）
 // ---------------------------------------------------------------------------
 
+/// 列出某游戏版本可用的 Quilt Loader 版本（Quilt Meta v3）
+///
+/// 注意：Quilt Meta 的列表接口不能带末尾斜杠（`.../loader/<版本>/` 会 404）。
+pub fn list_quilt_loaders(game_version: &str) -> Result<Vec<LoaderVersion>, String> {
+    let url = format!("https://meta.quiltmc.org/v3/versions/loader/{game_version}");
+    let body = fetch(&url)?;
+    let arr: Vec<serde_json::Value> =
+        serde_json::from_str(&body).map_err(|e| format!("Quilt Meta 返回格式异常: {e}"))?;
+    let mut out: Vec<(u64, LoaderVersion)> = arr
+        .iter()
+        .filter_map(|item| {
+            let loader = item.get("loader")?;
+            let version = loader["version"].as_str()?.to_string();
+            let build = loader["build"].as_u64().unwrap_or(0);
+            // Quilt Meta 没有 stable 字段：非 beta 视为稳定版
+            let stable = !version.contains("beta");
+            Some((
+                build,
+                LoaderVersion {
+                    version,
+                    stable,
+                },
+            ))
+        })
+        .collect();
+    // 稳定版优先，其次新的 build 在前
+    out.sort_by(|a, b| b.1.stable.cmp(&a.1.stable).then(b.0.cmp(&a.0)));
+    Ok(out.into_iter().map(|(_, v)| v).collect())
+}
+
 /// 安装 Quilt Loader
 pub fn install_quilt(
     game_dir: &str,

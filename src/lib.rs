@@ -870,12 +870,10 @@ fn build_launch_args(
     let cp_joined = cp.join(sep);
     let uuid = auth.uuid.clone();
     let asset_index = v["assetIndex"]["id"].as_str().unwrap_or(version_id);
-    let main_class = v["mainClass"].as_str().unwrap_or("net.minecraft.client.main.Main");
-
     let vars: Vec<(&str, &str)> = vec![
         ("natives_directory", ""),  // 下面单独处理（生命周期问题）
         ("launcher_name", "BigFish"),
-        ("launcher_version", "0.1.0"),
+        ("launcher_version", env!("CARGO_PKG_VERSION")),
         ("classpath", ""),
         ("classpath_separator", sep),
         ("library_directory", ""),

@@ -1,8 +1,11 @@
 //! BigFish 桌面启动器（Tauri 后端）
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod glass;
+
 use bigfish::VersionInfo;
 use tauri::ipc::Channel;
+use tauri::Manager;
 
 #[tauri::command]
 fn list_versions() -> Result<Vec<VersionInfo>, String> {
@@ -155,6 +158,11 @@ fn check_vanilla_installed(game_dir: String, game_version: String) -> bool {
 #[tauri::command]
 fn list_fabric_loaders(game_version: String) -> Result<Vec<bigfish::loader::LoaderVersion>, String> {
     bigfish::loader::list_fabric_loaders(&game_version)
+}
+
+#[tauri::command]
+fn list_quilt_loaders(game_version: String) -> Result<Vec<bigfish::loader::LoaderVersion>, String> {
+    bigfish::loader::list_quilt_loaders(&game_version)
 }
 
 #[tauri::command]
@@ -382,8 +390,22 @@ fn default_game_dir() -> String {
     bigfish::home_dir().join("MinecraftBigFish").display().to_string()
 }
 
+/// 前端查询当前生效的窗口玻璃效果：liquid-glass / vibrancy / mica / acrylic / none
+#[tauri::command]
+fn glass_kind() -> String {
+    glass::current().as_str().to_string()
+}
+
 fn main() {
     tauri::Builder::default()
+        .setup(|app| {
+            // 先给窗口铺上平台的玻璃材质（macOS 液态玻璃/毛玻璃、Windows Mica/Acrylic），
+            // 失败时自动降级，前端通过 glass_kind 命令得知实际生效的效果。
+            if let Some(win) = app.get_webview_window("main") {
+                glass::apply_glass(&win);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             list_versions,
             download_version,
@@ -410,6 +432,7 @@ fn main() {
             default_game_dir,
             check_vanilla_installed,
             list_fabric_loaders,
+            list_quilt_loaders,
             install_fabric,
             install_quilt,
             list_forge_versions,
@@ -428,7 +451,8 @@ fn main() {
             list_mods,
             toggle_mod,
             delete_mods,
-            open_mods_dir
+            open_mods_dir,
+            glass_kind
         ])
         .run(tauri::generate_context!())
         .expect("BigFish 启动失败");

@@ -1,6 +1,6 @@
 [package]
 name = "bigfish-app"
-version = "0.2.4"
+version = "0.3.0"
 edition = "2021"
 description = "大肥鱼启动器 BigFish"
 
@@ -12,3 +12,7 @@ tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 bigfish = { path = ".." }
+
+# 窗口玻璃/模糊效果（macOS: vibrancy + liquid glass；Windows: mica/acrylic）
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+window-vibrancy = "0.8"

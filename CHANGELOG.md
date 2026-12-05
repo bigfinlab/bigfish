@@ -1,3 +1,23 @@
+## 0.3.0 — 2026-12-05
+
+- **新外观：全平台「液态玻璃」窗口效果**（本次大版本核心）
+  - **macOS 26+**：原生 Liquid Glass（系统级液态玻璃材质，带交互高光）
+  - **macOS 10.14–25**：原生毛玻璃（NSVisualEffectView，HUD 深色质感）
+  - **Windows 11**：Mica 云母；**Windows 10 1809+**：Acrylic 亚克力
+  - **Linux / 旧系统**：CSS 渐变磨砂兜底，观感统一、不会黑屏
+  - macOS 隐藏系统标题栏、红绿灯浮在自绘页头上；页头空白处可直接拖动窗口
+  - 面板半透明 + 细高光 + 柔和阴影，窗口后面的桌面透过面板被系统真实模糊
+- **修复 Quilt 加载器无法安装**：原来界面写着「手动填写版本号」却没有输入框，等于死路；现在和 Fabric 一样自动列出可用 Quilt Loader 版本（Quilt Meta v3），可直接点选安装
+- 启动参数里的 `launcher_version` 改为跟随应用版本号（原来硬编码 0.1.0），并清理启动参数组装里一处无用变量
+
+### 构建
+
+- `src-tauri` 新增依赖 `window-vibrancy 0.8`（只在 macOS / Windows 目标引入）
+- 新增 `src-tauri/src/glass.rs`：按平台依次尝试液态玻璃 → 毛玻璃 / Mica → Acrylic → Blur，逐级降级；结果通过新命令 `glass_kind` 告知前端
+- 窗口配置：`transparent: true` + macOS `titleBarStyle: Overlay` / `hiddenTitle` / `trafficLightPosition`
+- 前端：`<html data-glass>` 驱动「原生玻璃 / CSS 兜底」两套样式；页头使用 Tauri `data-tauri-drag-region` 拖动窗口
+- 新增后端命令 `list_quilt_loaders`
+
 ## 0.2.4 — 2026-12-05
 
 - **配置安全加固**（修复审查发现的高危问题）

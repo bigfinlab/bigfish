@@ -112,9 +112,58 @@
 
     <div class="entry latest reveal">
       <div class="ver-head">
+        <span class="ver">v0.3.0</span>
+        <span class="date">2026-12-05</span>
+        <span class="badge">最新</span>
+      </div>
+      <p class="lead">全新「液态玻璃」外观：窗口面板变成真正的半透明玻璃，背后的桌面被系统真实模糊，而不是拿灰色涂抹。</p>
+      <div class="group">外观</div>
+      <ul>
+        <li><b>macOS 26+</b>：原生 Liquid Glass 液态玻璃材质，带交互高光</li>
+        <li><b>macOS 10.14+</b>：系统毛玻璃（NSVisualEffectView，HUD 深色质感）</li>
+        <li><b>Windows 11</b>：Mica 云母；<b>Windows 10 1809+</b>：Acrylic 亚克力</li>
+        <li><b>Linux / 旧系统</b>：CSS 渐变磨砂兜底，观感统一、不会黑屏</li>
+        <li>macOS 隐藏系统标题栏，红绿灯浮在自绘页头上，页头空白处可以直接拖动窗口</li>
+        <li>面板加了一层细高光与柔和阴影，层次更「厚」</li>
+      </ul>
+      <div class="group">修复</div>
+      <ul>
+        <li><b>Quilt 加载器现在可以正常安装了</b>：原来界面提示「手动填写版本号」却没有输入框，等于死路；现在自动列出可用的 Quilt Loader 版本，点一下就能装</li>
+        <li>启动参数里的 <code>launcher_version</code> 改为跟随应用版本号（原来硬编码在 0.1.0）</li>
+      </ul>
+    </div>
+
+    <div class="entry reveal">
+      <div class="ver-head">
+        <span class="ver">v0.2.4</span>
+        <span class="date">2026-12-05</span>
+      </div>
+      <p class="lead">配置安全加固与前端 XSS 防护。</p>
+      <div class="group">安全</div>
+      <ul>
+        <li>配置文件改为原子写入（先写临时文件再重命名），写到一半崩溃也不会截断配置</li>
+        <li>配置损坏时自动备份为 <code>config.json.corrupt-时间戳</code> 并告警，不再静默重置全部设置</li>
+        <li>版本名、目录路径等用户可控内容渲染前统一转义，防止恶意目录名注入脚本</li>
+      </ul>
+    </div>
+
+    <div class="entry reveal">
+      <div class="ver-head">
+        <span class="ver">v0.2.3</span>
+        <span class="date">2026-11-29</span>
+      </div>
+      <p class="lead">皮肤站外置登录：支持 LittleSkin、红石皮肤站等基于 authlib-injector 的皮肤站。</p>
+      <div class="group">登录</div>
+      <ul>
+        <li>只填域名即可自动识别 API 地址，内置 authlib-injector，无需另外安装</li>
+        <li>登录后启动游戏自动使用皮肤站角色和皮肤；启动优先级：皮肤站 &gt; 微软正版 &gt; 离线</li>
+      </ul>
+    </div>
+
+    <div class="entry reveal">
+      <div class="ver-head">
         <span class="ver">v0.2.2</span>
         <span class="date">2026-11-21</span>
-        <span class="badge">最新</span>
       </div>
       <p class="lead">Windows 安装包改为中文：安装向导界面为简体中文，文件名不再带 en-US 后缀。</p>
       <div class="group">Windows 安装包</div>

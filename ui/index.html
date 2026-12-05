@@ -175,10 +175,82 @@
   .toast.show { opacity: 1; transform: translateY(0); }
   .toast.err { border-color: #7a2a2a; color: #ffb3b3; }
   .status.running { color: var(--orange); }
+
+  /* ================= 液态玻璃 / 毛玻璃（v0.3.0） =================
+     后端启动时通过 window-vibrancy 给窗口铺系统玻璃材质，并用 glass_kind 命令
+     告诉前端实际生效的类型：
+       liquid-glass / vibrancy（macOS）、mica / acrylic（Windows）
+         → 窗口透明，下面的半透明面板把系统模糊透出来；
+       none（Linux 或旧系统）
+         → 窗口后面没有系统模糊，用 CSS 渐变 + backdrop-filter 自己画磨砂底。 */
+  html[data-glass="liquid-glass"], html[data-glass="vibrancy"],
+  html[data-glass="mica"], html[data-glass="acrylic"] {
+    --bg: transparent;
+    --panel: rgba(18, 25, 33, 0.12);
+    --panel2: rgba(44, 58, 72, 0.14);
+    --border: rgba(150, 180, 210, 0.16);
+    --glass-hi: rgba(255, 255, 255, 0.07);
+    background: transparent;
+  }
+  html[data-glass="liquid-glass"] body, html[data-glass="vibrancy"] body,
+  html[data-glass="mica"] body, html[data-glass="acrylic"] body { background: transparent; }
+
+  /* 玻璃面板：顶部一道细高光 + 柔和投影，让层次有「厚度」 */
+  html[data-glass] header,
+  html[data-glass] aside,
+  html[data-glass] footer { box-shadow: inset 0 1px 0 var(--glass-hi, rgba(255,255,255,.07)); }
+  html[data-glass] .card {
+    box-shadow: inset 0 1px 0 var(--glass-hi, rgba(255,255,255,.07)), 0 10px 30px rgba(0,0,0,.18);
+  }
+  html[data-glass] button {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  html[data-glass] button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.10); }
+  html[data-glass] .logbox { background: rgba(4, 8, 12, 0.55); }
+  html[data-glass] .toast { background: rgba(28, 38, 49, 0.92); }
+  /* 面板自身的磨砂：系统模糊之外再叠一层，边缘更细腻 */
+  html[data-glass] header, html[data-glass] aside, html[data-glass] footer,
+  html[data-glass] .card, html[data-glass] .dl-list, html[data-glass] .toast {
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+  }
+
+  /* macOS 隐藏系统标题栏后，红绿灯浮在页头左侧：留出位置 */
+  html[data-os="macos"] header { padding-left: 88px; }
+  /* 页头空白处可拖动窗口（Tauri 自动排除按钮/输入框等可点击元素） */
+  header[data-tauri-drag-region] { cursor: default; -webkit-user-select: none; user-select: none; }
+
+  /* CSS 兜底：Linux / 不支持系统玻璃的环境，自己画深色磨砂底 */
+  html[data-glass="none"] body {
+    background:
+      radial-gradient(1100px 700px at 12% -10%, rgba(48, 120, 200, 0.20), transparent 60%),
+      radial-gradient(900px 620px at 108% 8%, rgba(80, 220, 140, 0.12), transparent 55%),
+      linear-gradient(160deg, #0d151d 0%, #0f1419 45%, #0b1015 100%);
+  }
+  html[data-glass="none"] header,
+  html[data-glass="none"] aside,
+  html[data-glass="none"] footer {
+    background: rgba(18, 25, 33, 0.86);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+  }
+  html[data-glass="none"] .card { background: rgba(22, 30, 39, 0.82); }
+
+  /* ---------- 滚动条（深色半透明，玻璃模式下更协调） ---------- */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(140,160,180,0.30);
+    border-radius: 6px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(140,160,180,0.48); background-clip: content-box; }
 </style>
 </head>
 <body>
-  <header>
+  <header data-tauri-drag-region="deep">
     <img class="logo" src="logo.png" alt="BigFish">
     <h1>大肥鱼启动器 <small>BigFish</small></h1>
     <div class="spacer"></div>
@@ -418,6 +490,25 @@
 const $ = (id) => document.getElementById(id);
 const invoke = window.__TAURI__.core.invoke;
 const Channel = window.__TAURI__.core.Channel;
+
+// ---- 窗口玻璃适配（v0.3.0）----
+// 后端启动时已经在窗口上铺好系统玻璃材质（macOS 液态玻璃/毛玻璃、Windows Mica/Acrylic），
+// 这里把实际生效的类型写进 <html data-glass>，CSS 据此切换透明面板或兜底渐变。
+document.documentElement.dataset.os = (() => {
+  const p = ((navigator.platform || '') + ' ' + (navigator.userAgent || '')).toLowerCase();
+  if (p.includes('mac')) return 'macos';
+  if (p.includes('win')) return 'windows';
+  return 'linux';
+})();
+(async () => {
+  let kind = 'none';
+  try {
+    kind = await invoke('glass_kind');
+  } catch (e) {
+    console.warn('查询窗口玻璃效果失败，使用 CSS 兜底：', e);
+  }
+  document.documentElement.dataset.glass = kind || 'none';
+})();
 
 let manifest = null;        // 在线版本清单（懒加载）
 let manifestLoading = false;
@@ -1256,8 +1347,17 @@ async function loadLoaderVersionList() {
       }
       listEl.innerHTML = loaderItems.slice(0, 30).map((v) =>
         `<button class="chip loaderPick" data-ver="${escapeHtml(v)}">${escapeHtml(v)}</button>`).join('');
+    } else if (loaderKind === 'quilt') {
+      const arr = await invoke('list_quilt_loaders', { gameVersion: loaderGameVersion });
+      loaderItems = arr.map((x) => x.version);
+      if (!loaderItems.length) {
+        listEl.innerHTML = '<span style="font-size:12px;color:var(--muted)">这个游戏版本没有可用的 Quilt Loader</span>';
+        return;
+      }
+      listEl.innerHTML = loaderItems.slice(0, 30).map((v) =>
+        `<button class="chip loaderPick" data-ver="${escapeHtml(v)}">${escapeHtml(v)}</button>`).join('');
     } else {
-      listEl.innerHTML = '<span style="font-size:12px;color:var(--muted)">Quilt 需要手动填写版本号（暂不支持列表）</span>';
+      listEl.innerHTML = '<span style="font-size:12px;color:var(--muted)">不支持的加载器类型</span>';
       return;
     }
     listEl.querySelectorAll('.loaderPick').forEach((el) => {
