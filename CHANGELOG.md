@@ -1,3 +1,15 @@
+## 0.2.4 — 2026-12-05
+
+- **配置安全加固**（修复审查发现的高危问题）
+  - 配置改为原子写入：先写 `config.json.tmp` 再 rename，避免写到一半崩溃/断电导致配置截断
+  - 配置损坏不再静默重置：解析失败时自动备份为 `config.json.corrupt-<时间戳>` 并打印告警，用户设置不再无声丢失
+- **前端 XSS 加固**：版本名、版本类型、加载器、游戏目录名/路径、Java 路径等用户可控数据渲染前统一 `escapeHtml` 转义（防止恶意目录名注入脚本）
+- 修正 `extract_natives` 中未使用的 HTTP agent 死代码
+
+### 构建
+
+- `lib.rs` 配置层：`load_config` 损坏备份 + `save_config` 原子写
+
 ## 0.2.3 — 2026-11-29
 
 - **皮肤站外置登录（Yggdrasil）**：支持 LittleSkin、红石皮肤站等基于 authlib-injector 的皮肤站

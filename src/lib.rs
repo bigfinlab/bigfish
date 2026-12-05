@@ -537,7 +537,6 @@ pub fn offline_uuid(name: &str) -> String {
 fn extract_natives(root: &std::path::Path, libs: &[serde_json::Value], on_progress: Progress) -> Result<(), String> {
     let natives_dir = root.join("natives");
     std::fs::create_dir_all(&natives_dir).map_err(|e| e.to_string())?;
-    let agent = make_agent(60);
     for lib in libs {
         let name = lib["name"].as_str().unwrap_or("");
         if !name.contains("natives-macos") || name.contains("arm64") {
@@ -550,7 +549,6 @@ fn extract_natives(root: &std::path::Path, libs: &[serde_json::Value], on_progre
         }
         let bytes = std::fs::read(&jar).map_err(|e| e.to_string())?;
         extract_zip_to_dir(&bytes, &natives_dir)?;
-        let _ = &agent;
     }
     on_progress(&format!("natives 解压完成 -> {}", natives_dir.display()));
     Ok(())
@@ -1460,9 +1458,25 @@ pub fn config_path() -> std::path::PathBuf {
 
 pub fn load_config() -> LauncherConfig {
     let p = config_path();
-    match std::fs::read_to_string(&p) {
-        Ok(s) => serde_json::from_str(&s).unwrap_or_default(),
-        Err(_) => LauncherConfig::default(),
+    let Ok(s) = std::fs::read_to_string(&p) else {
+        return LauncherConfig::default();
+    };
+    match serde_json::from_str::<LauncherConfig>(&s) {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            // 配置损坏：先备份现场再回退默认值，避免用户设置被无声清空。
+            let ts = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let backup = p.with_file_name(format!("config.json.corrupt-{ts}"));
+            let _ = std::fs::copy(&p, &backup);
+            eprintln!(
+                "[bigfish] 配置文件解析失败（{e}），已备份到 {}，本次使用默认配置",
+                backup.display()
+            );
+            LauncherConfig::default()
+        }
     }
 }
 
@@ -1472,7 +1486,13 @@ pub fn save_config(cfg: &LauncherConfig) -> Result<(), String> {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let s = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
-    std::fs::write(&p, s).map_err(|e| e.to_string())
+    // 原子写入：先写临时文件再 rename，避免写到一半崩溃把配置截断。
+    let tmp = p.with_file_name("config.json.tmp");
+    std::fs::write(&tmp, s.as_bytes()).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &p).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e.to_string()
+    })
 }
 
 pub fn dir_has_versions(dir: &str) -> bool {
