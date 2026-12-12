@@ -300,6 +300,68 @@ fn list_mods(game_dir: String) -> Vec<bigfish::mods::ModInfo> {
     bigfish::mods::list_mods(&game_dir)
 }
 
+// ---------- 模组市场（Modrinth） ----------
+
+#[tauri::command]
+async fn search_mods(
+    query: String,
+    mc_version: Option<String>,
+    loader: Option<String>,
+    limit: Option<u32>,
+    offset: Option<u32>,
+) -> Result<bigfish::modrinth::SearchResult, String> {
+    bigfish::modrinth::search(
+        &query,
+        mc_version.as_deref(),
+        loader.as_deref(),
+        limit.unwrap_or(20),
+        offset.unwrap_or(0),
+    )
+}
+
+#[tauri::command]
+async fn get_mod_versions(
+    project_id: String,
+    mc_version: Option<String>,
+    loader: Option<String>,
+) -> Result<Vec<bigfish::modrinth::ModVersion>, String> {
+    bigfish::modrinth::project_versions(&project_id, mc_version.as_deref(), loader.as_deref())
+}
+
+#[tauri::command]
+async fn install_mod(
+    project_id: String,
+    version_id: String,
+    game_dir: String,
+    on_progress: Channel<String>,
+) -> Result<String, String> {
+    let ch = on_progress.clone();
+    let progress = move |msg: &str| {
+        let _ = ch.send(msg.to_string());
+    };
+    bigfish::modrinth::install_by_id(&project_id, &version_id, &game_dir, &progress)
+}
+
+// ---------- 整合包导入 ----------
+
+#[tauri::command]
+fn parse_modpack(path: String) -> Result<bigfish::modpack::PackInfo, String> {
+    bigfish::modpack::parse(&path).map(|m| m.info)
+}
+
+#[tauri::command]
+async fn import_modpack(
+    path: String,
+    game_dir: String,
+    on_progress: Channel<String>,
+) -> Result<bigfish::modpack::PackInfo, String> {
+    let ch = on_progress.clone();
+    let progress = move |msg: &str| {
+        let _ = ch.send(msg.to_string());
+    };
+    bigfish::modpack::import(&path, &game_dir, &progress)
+}
+
 // ---------- 皮肤站（Yggdrasil 外置登录） ----------
 
 #[tauri::command]
@@ -449,6 +511,11 @@ fn main() {
             yggdrasil_logout,
             launch_game_yggdrasil,
             list_mods,
+            search_mods,
+            get_mod_versions,
+            install_mod,
+            parse_modpack,
+            import_modpack,
             toggle_mod,
             delete_mods,
             open_mods_dir,

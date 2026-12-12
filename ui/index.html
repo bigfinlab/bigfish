@@ -446,6 +446,40 @@
           <div id="modsCount" style="font-size:12px;color:var(--muted);margin-bottom:10px"></div>
           <div id="modsList"></div>
         </div>
+
+        <div class="card">
+          <h3>🔍 模组市场（Modrinth）</h3>
+          <div class="sub">搜索并一键安装模组，自动匹配当前选中的游戏版本与加载器</div>
+          <div class="row" style="margin:12px 0">
+            <input id="modSearchInput" type="text" placeholder="搜索模组，如 sodium / jei / iris"
+              style="flex:1;background:var(--panel2);border:1px solid var(--border);color:var(--text);
+              border-radius:8px;padding:8px 12px;font-size:13px;outline:none">
+            <select id="modSearchLoader" style="background:var(--panel2);border:1px solid var(--border);
+              color:var(--text);border-radius:8px;padding:8px 10px;font-size:13px;outline:none">
+              <option value="fabric">Fabric</option>
+              <option value="quilt">Quilt</option>
+              <option value="forge">Forge</option>
+              <option value="neoforge">NeoForge</option>
+            </select>
+            <button id="modSearchBtn" class="primary">搜索</button>
+          </div>
+          <div id="modSearchMeta" style="font-size:12px;color:var(--muted)"></div>
+          <div id="modSearchList" style="margin-top:10px"></div>
+          <div id="modInstallLog" class="logbox" style="height:120px;display:none;margin-top:10px"></div>
+        </div>
+
+        <div class="card">
+          <h3>📦 整合包导入</h3>
+          <div class="sub">支持 Modrinth 格式（.mrpack）。把整合包文件拖到窗口里，或粘贴文件路径</div>
+          <div class="row" style="margin:12px 0">
+            <input id="modpackPath" type="text" placeholder="拖入或粘贴 .mrpack 文件路径"
+              style="flex:1;background:var(--panel2);border:1px solid var(--border);color:var(--text);
+              border-radius:8px;padding:8px 12px;font-size:13px;outline:none">
+            <button id="modpackImportBtn" class="primary">导入</button>
+          </div>
+          <div id="modpackInfo" style="font-size:12px;color:var(--muted)"></div>
+          <div id="modpackLog" class="logbox" style="height:140px;display:none;margin-top:10px"></div>
+        </div>
       </div>
 
       <div id="loaderPanel" style="display:none">
@@ -1272,6 +1306,110 @@ $('closeModsBtn').onclick = () => showView('detail');
 $('openModsDirBtn').onclick = async () => {
   try { await invoke('open_mods_dir', { gameDir }); }
   catch (e) { toast('打开目录失败：' + e, true); }
+};
+
+/* ================= 模组市场（Modrinth） ================= */
+function formatDownloadCount(n) {
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+  return String(n);
+}
+
+let modSearchQuery = '';
+let modSearchPage = 0;
+
+$('modSearchBtn').onclick = () => runModSearch(true);
+$('modSearchInput').onkeydown = (e) => { if (e.key === 'Enter') runModSearch(true); };
+
+async function runModSearch(reset) {
+  if (!selected) { toast('先在左侧选中一个已安装的版本', true); return; }
+  if (reset) { modSearchQuery = $('modSearchInput').value.trim(); modSearchPage = 0; }
+  const loader = $('modSearchLoader').value;
+  const list = $('modSearchList');
+  list.innerHTML = '<div class="empty-hint" style="padding:20px 0">搜索中…</div>';
+  $('modSearchMeta').textContent = '';
+  try {
+    const res = await invoke('search_mods', {
+      query: modSearchQuery,
+      mcVersion: selected.id,
+      loader,
+      limit: 20,
+      offset: modSearchPage * 20,
+    });
+    $('modSearchMeta').textContent = `共 ${res.total} 个结果 · 仅显示适配 ${selected.id} + ${loader} 的模组`;
+    if (!res.hits.length) {
+      list.innerHTML = '<div class="empty-hint" style="padding:20px 0">没有找到匹配的模组<br>试试换关键词，或把加载器切到该版本实际用的加载器</div>';
+      return;
+    }
+    list.innerHTML = res.hits.map((h) => `
+      <div class="dl-item" style="align-items:flex-start;gap:12px">
+        ${h.icon_url ? `<img src="${escapeHtml(h.icon_url)}" style="width:40px;height:40px;border-radius:8px;flex:0 0 40px;background:var(--panel2)" onerror="this.style.display='none'">` : ''}
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;font-size:14px">${escapeHtml(h.title)}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5">${escapeHtml(h.description)}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">⬇ ${formatDownloadCount(h.downloads)} 次下载 · ${h.categories.slice(0, 3).map((c) => '#' + escapeHtml(c)).join(' ')}</div>
+        </div>
+        <button class="primary" data-install="${escapeHtml(h.project_id)}" data-title="${escapeHtml(h.title)}">安装</button>
+      </div>`).join('');
+    list.querySelectorAll('[data-install]').forEach((btn) => {
+      btn.onclick = () => installModFromMarket(btn.dataset.install, btn.dataset.title, btn);
+    });
+  } catch (e) {
+    list.innerHTML = '<div class="empty-hint" style="padding:20px 0;color:var(--orange)">搜索失败：' + escapeHtml(String(e)) + '</div>';
+  }
+}
+
+async function installModFromMarket(projectId, title, btn) {
+  if (!selected) return;
+  const log = $('modInstallLog');
+  log.style.display = 'block';
+  log.textContent = '';
+  btn.disabled = true;
+  btn.textContent = '查询…';
+  try {
+    const loader = $('modSearchLoader').value;
+    const versions = await invoke('get_mod_versions', { projectId, mcVersion: selected.id, loader });
+    if (!versions.length) {
+      toast(`${title} 没有适配 ${selected.id} 的版本`, true);
+      btn.disabled = false; btn.textContent = '安装';
+      return;
+    }
+    const v = versions[0];
+    const ch = new Channel();
+    ch.onmessage = (msg) => { log.textContent += msg + '\n'; log.scrollTop = log.scrollHeight; };
+    await invoke('install_mod', { projectId, versionId: v.id, gameDir, onProgress: ch });
+    toast(`已安装 ${title} ${v.version_number}`);
+    btn.textContent = '已安装';
+    await renderMods();
+  } catch (e) {
+    log.textContent += '失败：' + String(e) + '\n';
+    toast(String(e), true);
+    btn.disabled = false; btn.textContent = '重试';
+  }
+}
+
+/* ================= 整合包导入 ================= */
+$('modpackImportBtn').onclick = async () => {
+  const path = $('modpackPath').value.trim();
+  if (!path) { toast('请先填写整合包文件路径', true); return; }
+  const log = $('modpackLog');
+  log.style.display = 'block';
+  log.textContent = '';
+  $('modpackInfo').textContent = '';
+  $('modpackImportBtn').disabled = true;
+  try {
+    const ch = new Channel();
+    ch.onmessage = (msg) => { log.textContent += msg + '\n'; log.scrollTop = log.scrollHeight; };
+    const info = await invoke('import_modpack', { path, gameDir, onProgress: ch });
+    $('modpackInfo').textContent = `已导入：${info.name}（Minecraft ${info.mc_version} · ${info.file_count} 个文件）`;
+    toast('整合包导入完成');
+    await loadInstalled();
+  } catch (e) {
+    log.textContent += '失败：' + String(e) + '\n';
+    toast(String(e), true);
+  } finally {
+    $('modpackImportBtn').disabled = false;
+  }
 };
 
 /* ================= 加载器安装 ================= */

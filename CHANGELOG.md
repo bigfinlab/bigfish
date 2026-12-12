@@ -1,3 +1,22 @@
+## 0.4.0 — 2026-12-12
+
+- **新增模组市场（Modrinth 集成）**：在「模组」页直接搜索 Modrinth 上的模组
+  - 自动按当前选中的游戏版本 + 加载器（Fabric / Quilt / Forge / NeoForge）筛选
+  - 显示模组图标、简介、下载量与标签，一键下载安装到 `mods/` 目录
+  - 安装过程有实时进度日志
+- **新增整合包一键导入**：支持 Modrinth 官方整合包格式（`.mrpack`）
+  - 自动解析 `modrinth.index.json`，识别 Minecraft 版本、加载器与全部文件清单
+  - 自动安装对应版本的 Fabric 加载器（Quilt / NeoForge 暂提示不支持）
+  - 批量下载整合包内全部模组（带进度），并解压覆盖 `overrides/` 配置文件
+  - 导入完成后版本列表直接出现可启动的整合包版本
+
+### 构建
+
+- 新增 `src/modrinth.rs`：Modrinth v2 API 客户端（搜索 / 版本查询 / 文件下载 / 依赖解析）
+- 新增 `src/modpack.rs`：`.mrpack` 解析与导入引擎（Manifest 解析、加载器安装、批量下载、overrides 解压）
+- 新增后端命令 `search_mods` / `get_mod_versions` / `install_mod` / `import_modpack`
+- 前端新增「模组市场」与「整合包导入」两张卡片
+
 ## 0.3.0 — 2026-12-05
 
 - **新外观：全平台「液态玻璃」窗口效果**（本次大版本核心）

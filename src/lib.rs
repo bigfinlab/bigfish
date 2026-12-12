@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 
 pub mod auth;
 pub mod loader;
+pub mod modpack;
+pub mod modrinth;
 pub mod mods;
 pub mod yggdrasil;
 
